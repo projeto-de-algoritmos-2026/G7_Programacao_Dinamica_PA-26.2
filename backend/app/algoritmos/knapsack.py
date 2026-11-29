@@ -161,7 +161,8 @@ def print_knapsack_log(
 
     used = sum(item["weight"] for item in selected)
     print("--------------------------------------------------------------------------")
-    print(f"Pedidos carregados: {[f'#{item["id"]}' for item in selected]}")
+    loaded_labels = ", ".join(f"#{item['id']}" for item in selected) or "nenhum"
+    print(f"Pedidos carregados: {loaded_labels}")
     print(f"Peso utilizado: {used / UNITS_PER_KG:.1f} kg de {capacity / UNITS_PER_KG:.1f} kg")
     print(f"Valor total: R$ {opt[len(items)][capacity]:.2f}")
     print("--------------------------------------------------------------------------\n")
@@ -199,7 +200,7 @@ def run_knapsack(
     capacity = kg_to_units(capacity_kg)
     if capacity == 0:
         raise ValueError("A capacidade mínima do veículo é de 0,1 kg.")
-    opt =build_knapsack_table(items, capacity)
+    opt = build_knapsack_table(items, capacity)
     selected = find_selected_items(items, opt, capacity)
     if verbose:
         print_knapsack_log(items, opt, capacity, selected, transport)
