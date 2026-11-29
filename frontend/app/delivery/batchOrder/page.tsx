@@ -630,7 +630,7 @@ export default function DeliveryCalendarPage() {
                         <div>
                             <div className="flex items-center gap-2">
                                 <span className="bg-[#6032F6] text-white px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider">
-                                    Greed • Algoritmos Ambiciosos
+                                    PD • Programação Dinâmica
                                 </span>
                                 <span className="text-zinc-400 text-xs font-semibold hidden md:inline">
                                     Projeto de Algoritmos 2026.2
