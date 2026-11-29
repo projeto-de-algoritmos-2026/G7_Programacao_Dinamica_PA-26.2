@@ -41,17 +41,21 @@ Como suporte e continuidade do ecossistema:
 
 *Figura 3: Botão "Usar Carga como Lote" — os pedidos carregados passam a compor o lote que segue para a agenda (Minimize Lateness).*
 
+![Agenda e rota dos pedidos carregados](assets/mochila_agenda.png)
+
+*Figura 4: Após "Otimizar Agenda", os pedidos carregados pela mochila são ordenados pelo Minimize Lateness (EDF) e a rota em cadeia é traçada no mapa — a mochila decide o que levar e o EDF decide em que ordem entregar.*
+
 ![Implementação da tabela OPT](assets/mochila_codigo.png)
 
-*Figura 4: Implementação da tabela OPT(i, w) bottom-up e do traceback que recupera os pedidos escolhidos.*
+*Figura 5: Implementação da tabela OPT(i, w) bottom-up e do traceback que recupera os pedidos escolhidos.*
 
 ![Log da PD no terminal](assets/mochila_terminal.png)
 
-*Figura 5: Log didático no terminal do backend — amostra da tabela OPT(i, w) e decisão do traceback para cada pedido.*
+*Figura 6: Log didático no terminal do backend — amostra da tabela OPT(i, w) e decisão do traceback para cada pedido.*
 
 ![Testes automatizados](assets/mochila_testes.png)
 
-*Figura 6: Suíte de testes da mochila, incluindo a comparação com força bruta em 200 lotes aleatórios.*
+*Figura 7: Suíte de testes da mochila, incluindo a comparação com força bruta em 200 lotes aleatórios.*
 
 ---
 
