@@ -10,6 +10,7 @@ from app.algoritmos.count_inversions import evaluate_manual_route
 from app.algoritmos.minimize_lateness import calculate_schedule_lateness, parse_iso_datetime
 from math import isfinite
 from app.algoritmos.closest_pair import find_closest_pair
+from app.algoritmos.sequence_alignment import align_sequences
 
 router = APIRouter(
     prefix="/api",
@@ -119,6 +120,36 @@ class ManualRouteRequest(BaseModel):
     startTime: str
     segmentDurationsMinutes: List[float]
     serviceTimeMinutes: float = Field(default=5.0, ge=0, allow_inf_nan=False)
+
+
+class SequenceAlignmentRequest(BaseModel):
+    plannedOrderIds: List[int]
+    actualOrderIds: List[int]
+    gapCost: int = Field(default=1, ge=1)
+    swapCost: int = Field(default=1, ge=1)
+
+
+@router.post("/schedule/sequence-alignment")
+async def evaluate_sequence_alignment(payload: SequenceAlignmentRequest):
+    try:
+        result = align_sequences(
+            planned_order_ids=payload.plannedOrderIds,
+            actual_order_ids=payload.actualOrderIds,
+            gap_cost=payload.gapCost,
+            swap_cost=payload.swapCost,
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+    print("\n------ SEQUENCE ALIGNMENT ------")
+    print(f"Planejada: {payload.plannedOrderIds}")
+    print(f"Realizada: {payload.actualOrderIds}")
+    print("Matriz de custos:")
+    for row in result["costMatrix"]:
+        print(" ".join(str(value) for value in row))
+    print(f"Alinhamento: {result['alignment']}")
+    print("--------------------------------\n")
+    return result
 
 
 @router.post("/schedule/count-inversions")

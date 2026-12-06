@@ -161,6 +161,42 @@ export interface ManualRouteEvaluation {
     riskLevel: "perfect" | "low" | "moderate" | "high";
 }
 
+export interface SequenceAlignmentResult {
+    plannedOrderIds: number[];
+    actualOrderIds: number[];
+    costMatrix: number[][];
+    alignment: {
+        status: "match" | "skipped" | "extra" | "swapped";
+        plannedOrderId: number | null;
+        actualOrderId: number | null;
+    }[];
+    editCost: number;
+    maxEditCost: number;
+    fidelityScore: number;
+    skippedCount: number;
+    extraCount: number;
+    swappedCount: number;
+    gapCost: number;
+    swapCost: number;
+}
+
+export async function evaluateSequenceAlignmentAPI(payload: {
+    plannedOrderIds: number[];
+    actualOrderIds: number[];
+    gapCost?: number;
+    swapCost?: number;
+}): Promise<SequenceAlignmentResult> {
+    const res = await fetch(`${BASE_URL}/api/schedule/sequence-alignment`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify(payload)
+    });
+    if (!res.ok) {
+        throw new Error("Não foi possível auditar a sequência realizada. Tente novamente.");
+    }
+    return await res.json();
+}
+
 export async function evaluateManualRouteAPI(payload: {
     orders: { id: number; deadline?: string }[];
     manualOrderIds: number[];

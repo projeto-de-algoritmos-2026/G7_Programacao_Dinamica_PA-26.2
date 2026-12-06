@@ -10,7 +10,9 @@ import {
     compareSchedulingStrategiesAPI,
     calculateChainRouteAPI,
     evaluateManualRouteAPI,
-    type ManualRouteEvaluation
+    evaluateSequenceAlignmentAPI,
+    type ManualRouteEvaluation,
+    type SequenceAlignmentResult
 } from "../../../api/api";
 import {
     geocodeCEP,
@@ -83,6 +85,9 @@ export default function DeliveryCalendarPage() {
     const [scheduleResult, setScheduleResult] = useState<any>(null);
     const [idealSchedule, setIdealSchedule] = useState<any>(null);
     const [manualEvaluation, setManualEvaluation] = useState<ManualRouteEvaluation | null>(null);
+    const [actualSequence, setActualSequence] = useState("");
+    const [routeAudit, setRouteAudit] = useState<SequenceAlignmentResult | null>(null);
+    const [routeAuditStops, setRouteAuditStops] = useState<MapStop[]>([]);
     const [routeSettings, setRouteSettings] = useState({ algorithm, speedKmh: 40 });
     const [comparisonResult, setComparisonResult] = useState<any>(null);
     const [showComparison, setShowComparison] = useState(false);
@@ -410,6 +415,9 @@ export default function DeliveryCalendarPage() {
             });
             setIdealSchedule(finalSchedule);
             setManualEvaluation(evaluation);
+            setActualSequence(finalSchedule.schedule.map((item: any) => item.orderId).join(", "));
+            setRouteAudit(null);
+            setRouteAuditStops([]);
             setRouteSettings({ algorithm, speedKmh });
             setActiveStopIndex(null);
             setScheduleResult(finalSchedule);
@@ -544,12 +552,97 @@ export default function DeliveryCalendarPage() {
                 latenessMinutes: item.latenessMinutes,
                 isDelayed: item.isDelayed
             }))]);
+            setActualSequence(orderIds.join(", "));
+            setRouteAudit(null);
+            setRouteAuditStops([]);
             setChainPathNodeIds(path);
             setContinuousCoordinates(coordinates);
             setVisitedEdges(edges);
             setActiveStopIndex(null);
         } catch (error) {
             toast.error(error instanceof Error ? error.message : "Erro ao avaliar a fila manual.");
+        } finally {
+            setProcessingSchedule(false);
+            setStatusMessage("");
+        }
+    };
+
+    const handleAuditRoute = async () => {
+        if (!manualEvaluation) return;
+        const values = actualSequence.trim() ? actualSequence.split(",").map(value => value.trim()) : [];
+        if (values.some(value => !/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)) || Number(value) < 1)) {
+            toast.error("Informe IDs positivos separados por vírgula para a sequência realizada.");
+            return;
+        }
+
+        setProcessingSchedule(true);
+        setStatusMessage("Alinhando a sequência planejada com a rota realizada...");
+        try {
+            const result = await evaluateSequenceAlignmentAPI({
+                plannedOrderIds: manualEvaluation.idealOrderIds,
+                actualOrderIds: values.map(Number)
+            });
+            const statusByOrderId = new Map<number, MapStop["auditStatus"]>();
+            const externalActualStops: { orderId: number; status: "extra" | "swapped"; sequenceIndex: number }[] = [];
+            const setStatus = (orderId: number | null, status: "skipped" | "extra" | "swapped") => {
+                if (orderId === null) return;
+                const priority = { extra: 1, swapped: 2, skipped: 3 };
+                const existing = statusByOrderId.get(orderId);
+                if (!existing || priority[status] > priority[existing]) statusByOrderId.set(orderId, status);
+            };
+
+            result.alignment.forEach((item, sequenceIndex) => {
+                if (item.status === "skipped") {
+                    setStatus(item.plannedOrderId, "skipped");
+                } else if (item.status === "extra") {
+                    setStatus(item.actualOrderId, "extra");
+                    if (item.actualOrderId !== null) {
+                        externalActualStops.push({ orderId: item.actualOrderId, status: "extra", sequenceIndex });
+                    }
+                } else if (item.status === "swapped") {
+                    setStatus(item.plannedOrderId, "swapped");
+                    setStatus(item.actualOrderId, "swapped");
+                    if (item.actualOrderId !== null) {
+                        externalActualStops.push({ orderId: item.actualOrderId, status: "swapped", sequenceIndex });
+                    }
+                }
+            });
+
+            const plannedIdsOnMap = new Set(mapStops.map(stop => stop.orderId).filter((id): id is number => id !== undefined));
+            const auditOnlyStops: MapStop[] = [];
+            for (const [index, actualStop] of externalActualStops.entries()) {
+                if (plannedIdsOnMap.has(actualStop.orderId) || auditOnlyStops.some(stop => stop.orderId === actualStop.orderId)) continue;
+                const order = fullOrdersList.find(item => item.id === actualStop.orderId);
+                if (!order) continue;
+
+                const known = KNOWN_COORDS[order.cep];
+                const geocoded = known ? null : await geocodeCEP(order.cep);
+                const lat = known?.lat ?? geocoded?.lat;
+                const lon = known?.lon ?? geocoded?.lon;
+                if (lat === undefined || lon === undefined) continue;
+                auditOnlyStops.push({
+                    stopIndex: mapStops.length + index + 1,
+                    orderId: actualStop.orderId,
+                    label: actualStop.status === "extra" ? `Parada extra #${actualStop.orderId}` : `Troca #${actualStop.orderId}`,
+                    customerName: order.customerName,
+                    cep: order.cep,
+                    address: order.address || known?.address,
+                    lat,
+                    lon,
+                    auditStatus: actualStop.status
+                });
+            }
+
+            setRouteAudit(result);
+            setRouteAuditStops([
+                ...mapStops.map(stop => ({
+                    ...stop,
+                    auditStatus: stop.orderId === undefined ? undefined : statusByOrderId.get(stop.orderId)
+                })),
+                ...auditOnlyStops
+            ]);
+        } catch (error) {
+            toast.error(error instanceof Error ? error.message : "Erro ao auditar a sequência.");
         } finally {
             setProcessingSchedule(false);
             setStatusMessage("");
@@ -1081,6 +1174,105 @@ export default function DeliveryCalendarPage() {
                         </section>
                     )}
 
+                    {manualEvaluation && scheduleResult && (
+                        <section aria-label="Auditoria de alinhamento da rota" aria-busy={processingSchedule} className="rounded-3xl bg-white p-5 sm:p-6 shadow-sm border border-black/5">
+                            <div className="mb-4">
+                                <h2 className="text-sm font-black uppercase flex items-center gap-2">
+                                    <FiCompass className="text-[#6032F6]" /> Auditoria de Rota · Sequence Alignment
+                                </h2>
+                                <p className="mt-1 text-[11px] font-semibold text-black/50">
+                                    Compare a fila EDF com o que foi realizado. Use IDs separados por vírgula; repita um ID para registrar uma visita repetida. Custos padrão: lacuna 1, troca 1.
+                                </p>
+                            </div>
+                            <div className="flex flex-col sm:flex-row gap-2">
+                                <label className="sr-only" htmlFor="actual-route-sequence">Sequência realizada</label>
+                                <input
+                                    id="actual-route-sequence"
+                                    type="text"
+                                    value={actualSequence}
+                                    onChange={(event) => setActualSequence(event.target.value)}
+                                    placeholder="Ex.: 7, 42, 19, 105"
+                                    disabled={processingSchedule}
+                                    className="min-w-0 flex-1 rounded-xl border border-black/10 bg-[#F5F2EB]/60 px-3 py-2 text-sm font-semibold outline-none focus:border-[#6032F6] disabled:opacity-50"
+                                />
+                                <button
+                                    type="button"
+                                    onClick={() => void handleAuditRoute()}
+                                    disabled={processingSchedule}
+                                    className="rounded-xl bg-[#6032F6] px-4 py-2 text-xs font-black uppercase tracking-wide text-white disabled:opacity-50"
+                                >
+                                    Auditar sequência
+                                </button>
+                            </div>
+
+                            {routeAudit && (
+                                <div className="mt-5 space-y-5">
+                                    <div className="flex flex-wrap gap-x-5 gap-y-2 border-y border-black/10 py-3 text-xs">
+                                        <span className="font-black">Fidelidade: {routeAudit.fidelityScore}%</span>
+                                        <span className="font-semibold">Custo: {routeAudit.editCost} / {routeAudit.maxEditCost}</span>
+                                        <span className="font-semibold text-rose-700">Puladas: {routeAudit.skippedCount}</span>
+                                        <span className="font-semibold text-sky-700">Extras: {routeAudit.extraCount}</span>
+                                        <span className="font-semibold text-amber-700">Trocas: {routeAudit.swappedCount}</span>
+                                    </div>
+
+                                    {routeAudit.alignment.some(item => item.status !== "match") ? (
+                                        <ul className="space-y-1.5 text-xs">
+                                            {routeAudit.alignment.map((item, index) => {
+                                                if (item.status === "match") return null;
+                                                const description = item.status === "skipped"
+                                                    ? `Parada planejada #${item.plannedOrderId} não realizada`
+                                                    : item.status === "extra"
+                                                    ? `Parada #${item.actualOrderId} realizada fora do planejamento`
+                                                    : `Troca: planejada #${item.plannedOrderId}, realizada #${item.actualOrderId}`;
+                                                const color = item.status === "skipped"
+                                                    ? "text-rose-700"
+                                                    : item.status === "extra"
+                                                    ? "text-sky-700"
+                                                    : "text-amber-700";
+                                                return <li key={`${item.status}-${index}`} className={`font-semibold ${color}`}>{description}</li>;
+                                            })}
+                                        </ul>
+                                    ) : (
+                                        <p className="text-xs font-bold text-emerald-700">A sequência realizada corresponde exatamente à fila planejada.</p>
+                                    )}
+
+                                    <details className="group">
+                                        <summary className="cursor-pointer text-xs font-black text-[#6032F6]">
+                                            Exibir tabela de custos ({routeAudit.costMatrix.length} × {routeAudit.costMatrix[0]?.length ?? 0})
+                                        </summary>
+                                        <div className="mt-3 max-h-72 overflow-auto rounded-xl border border-black/10">
+                                            <table className="min-w-full border-collapse text-center text-[10px]">
+                                                <thead className="sticky top-0 bg-[#F5F2EB]">
+                                                    <tr>
+                                                        <th className="sticky left-0 bg-[#F5F2EB] px-2 py-1.5">Planejada \\ Realizada</th>
+                                                        <th className="px-2 py-1.5">—</th>
+                                                        {routeAudit.actualOrderIds.map((orderId, index) => (
+                                                            <th key={`${orderId}-${index}`} className="px-2 py-1.5">#{orderId}</th>
+                                                        ))}
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {routeAudit.costMatrix.map((row, rowIndex) => (
+                                                        <tr key={rowIndex} className="border-t border-black/5">
+                                                            <th className="sticky left-0 bg-white px-2 py-1.5 font-black">
+                                                                {rowIndex === 0 ? "—" : `#${routeAudit.plannedOrderIds[rowIndex - 1]}`}
+                                                            </th>
+                                                            {row.map((cost, columnIndex) => (
+                                                                <td key={columnIndex} className={`px-2 py-1.5 ${rowIndex === routeAudit.plannedOrderIds.length && columnIndex === routeAudit.actualOrderIds.length ? "bg-violet-100 font-black" : ""}`}>
+                                                                    {cost}
+                                                                </td>
+                                                            ))}
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </details>
+                                </div>
+                            )}
+                        </section>
+                    )}
+
                     {/* Bloco do Mapa com Rota Contínua em Cadeia */}
                     <div className="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-black/5 flex flex-col">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
@@ -1111,6 +1303,22 @@ export default function DeliveryCalendarPage() {
                                         <span className="w-2.5 h-2.5 rounded-full bg-rose-600 shrink-0"></span>
                                         <span>Com Atraso</span>
                                     </div>
+                                    {routeAudit && (
+                                        <>
+                                            <div className="flex items-center gap-1.5">
+                                                <span className="w-2.5 h-2.5 rounded-full bg-rose-600 shrink-0"></span>
+                                                <span>Pulada</span>
+                                            </div>
+                                            <div className="flex items-center gap-1.5">
+                                                <span className="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0"></span>
+                                                <span>Troca</span>
+                                            </div>
+                                            <div className="flex items-center gap-1.5">
+                                                <span className="w-2.5 h-2.5 rounded-full bg-sky-600 shrink-0"></span>
+                                                <span>Extra</span>
+                                            </div>
+                                        </>
+                                    )}
                                 </div>
 
                                 {scheduleResult && (
@@ -1127,7 +1335,7 @@ export default function DeliveryCalendarPage() {
                         <div className="h-[380px] sm:h-[420px] rounded-2xl overflow-hidden relative isolate z-0">
                             <MultiStopDeliveryMap
                                 graph={graphData}
-                                stops={mapStops}
+                                stops={routeAudit ? routeAuditStops : mapStops}
                                 continuousPathNodeIds={chainPathNodeIds}
                                 continuousCoordinates={continuousCoordinates}
                                 visitedEdges={visitedEdges}

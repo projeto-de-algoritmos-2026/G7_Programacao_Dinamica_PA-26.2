@@ -41,6 +41,7 @@ uvicorn app.main:app --reload --port 8000
 | `POST` | `/api/auth/login` | Autenticação de usuário com email e senha |
 | `GET` | `/api/auth/health` | Verificação do status do servidor e Supabase |
 | `POST` | `/api/schedule/count-inversions` | Avalia a fila manual e recalcula seu cronograma sem reordenar os pedidos |
+| `POST` | `/api/schedule/sequence-alignment` | Alinha a fila EDF à sequência realizada e identifica paradas puladas, extras e trocas |
 
 ## Avaliador de Rota Manual
 
@@ -65,6 +66,22 @@ O endpoint recebe `orders`, `manualOrderIds`, `startTime`,
 Retorna `idealOrderIds`, `manualOrderIds`, `inversions`, `maxInversions`,
 `efficiencyScore`, `riskLevel` e `scheduleResult`. Filas incompletas, IDs
 duplicados/desconhecidos e durações inválidas são rejeitados com HTTP 422.
+
+## Auditoria de Rota (Sequence Alignment)
+
+Na mesma tela, a seção **Auditoria de Rota** recebe os IDs das paradas realmente
+visitadas, separados por vírgula. IDs repetidos são aceitos para registrar uma
+visita extra. O alinhamento usa programação dinâmica em O(m·n), com traceback
+para classificar cada posição como correspondência, parada pulada, parada extra
+ou troca (um ID realizado diferente do planejado naquela posição).
+
+O endpoint recebe `plannedOrderIds`, `actualOrderIds`, `gapCost` e `swapCost`
+(custos inteiros positivos, ambos opcionais e padrão 1). Retorna a matriz
+`costMatrix`, o alinhamento, o custo mínimo, as contagens de diferenças e o
+score de fidelidade normalizado pelo maior custo possível para os comprimentos
+das sequências. A tabela é exibida na interface e impressa no terminal do
+backend; paradas divergentes com localização conhecida também são destacadas
+no mapa.
 
 Execute os testes a partir de `backend`, com as dependências instaladas:
 
