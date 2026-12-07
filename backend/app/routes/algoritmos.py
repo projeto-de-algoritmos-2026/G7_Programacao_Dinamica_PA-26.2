@@ -278,11 +278,7 @@ class KnapsackRequest(BaseModel):
 
 @router.post("/load/knapsack")
 async def calculate_vehicle_load(payload: KnapsackRequest):
-    """
-    Executa o Problema da Mochila 0/1 (Programação Dinâmica):
-    escolhe o subconjunto de pedidos que cabe na capacidade de carga do veículo
-    e maximiza o valor total transportado.
-    """
+    """Seleciona os pedidos de maior valor que cabem no veículo (Mochila 0/1)."""
     if payload.transport is None and payload.capacityKg is None:
         raise HTTPException(status_code=422, detail="Informe o tipo de transporte ou a capacidade em kg.")
     try:

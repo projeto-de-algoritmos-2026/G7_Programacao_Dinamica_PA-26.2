@@ -1,4 +1,4 @@
-"""Testes do Problema da Mochila 0/1 (Carregamento do Veículo)."""
+"""Testes da Mochila 0/1."""
 
 from itertools import combinations
 import random
@@ -12,7 +12,6 @@ from app.routes.algoritmos import router
 
 
 def brute_force_best_value(orders, capacity_kg):
-    """Testa todos os subconjuntos (2^n) e devolve o maior valor que cabe no veículo."""
     best = 0.0
     for size in range(len(orders) + 1):
         for subset in combinations(orders, size):
@@ -46,7 +45,7 @@ class KnapsackTests(unittest.TestCase):
         self.assertEqual(result["leftOutOrderIds"], [])
 
     def test_greedy_by_value_is_not_optimal(self):
-        # Pegar o pedido mais caro primeiro (guloso) daria 100; a PD encontra 120.
+        # Guloso por maior valor daria 100
         orders = [
             {"id": 1, "weightKg": 3.0, "totalPrice": 100.0},
             {"id": 2, "weightKg": 2.0, "totalPrice": 60.0},

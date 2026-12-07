@@ -19,7 +19,7 @@ class CheckoutPayload(BaseModel):
     user_id: Optional[str] = None
     deadline: Optional[str] = None
 
-# Peso aproximado (kg) de cada produto do catálogo, usado no carregamento do veículo (mochila)
+# Peso em kg de cada produto
 PRODUCT_WEIGHTS_KG = {
     "Tênis Esportivo Nike Zoom": 1.2,
     "Headphone Sony WH-1000XM4": 0.5,
@@ -34,7 +34,6 @@ DEFAULT_PRODUCT_WEIGHT_KG = 1.0
 
 
 def calculate_order_weight(order: dict) -> float:
-    """Soma o peso (kg) de todos os itens do pedido: quantidade x peso do produto."""
     total = 0.0
     for item in order.get("items") or []:
         product = item.get("product") or {}

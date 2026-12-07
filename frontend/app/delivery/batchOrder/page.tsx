@@ -53,7 +53,7 @@ const MultiStopDeliveryMap = dynamic(
 );
 
 // Coordenadas conhecidas dos CEPs de demonstração para carregamento instantâneo
-// Capacidade de carga (kg) por transporte - espelha VEHICLE_CAPACITY_KG do backend
+// Capacidade de carga (kg) por transporte
 const VEHICLE_CAPACITY_KG: Record<string, number> = { walk: 3, bike: 8, moto: 20, car: 150 };
 
 const KNOWN_COORDS: Record<string, { lat: number; lon: number; address: string }> = {
@@ -102,12 +102,11 @@ export default function DeliveryCalendarPage() {
     const [findingTwins, setFindingTwins] = useState(false);
     const [closestPairCoords, setClosestPairCoords] = useState<[number, number][]>([]);
 
-    // Mochila 0/1 - Carregamento do Veículo
+    // Mochila 0/1
     const [knapsackResult, setKnapsackResult] = useState<KnapsackResult | null>(null);
     const [calculatingLoad, setCalculatingLoad] = useState(false);
 
-    // O carregamento anterior deixa de valer quando muda a capacidade (transporte)
-    // ou o conjunto de pedidos disponíveis (ex.: "Ver Todos" / "Mostrar todos")
+    // Invalida a carga ao trocar o transporte ou a lista de pedidos
     const availableOrderIdsKey = allOrders.map(o => o.id).join(",");
     useEffect(() => {
         setKnapsackResult(null);
@@ -129,7 +128,6 @@ export default function DeliveryCalendarPage() {
         }
     };
 
-    // Usa os pedidos carregados pela mochila como o lote que segue para a agenda (Minimize Lateness)
     const handleUseLoadAsBatch = () => {
         if (!knapsackResult || knapsackResult.selectedOrderIds.length === 0) return;
         setSelectedOrderIds(knapsackResult.selectedOrderIds);
@@ -834,7 +832,7 @@ export default function DeliveryCalendarPage() {
                         </div>
                     </div>
 
-                    {/* Bloco 1.5: Carregamento do Veículo (Mochila 0/1 - Programação Dinâmica) */}
+                    {/* Bloco 1.5: Carregamento do Veículo */}
                     <div className="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-black/5">
                         <div className="flex items-center justify-between mb-3">
                             <h2 className="text-sm font-black uppercase tracking-wider text-[#17181A] flex items-center gap-2">
@@ -876,7 +874,6 @@ export default function DeliveryCalendarPage() {
 
                         {knapsackResult && (
                             <div className="mt-4 space-y-3" role="status" aria-live="polite">
-                                {/* Resumo: valor, peso e barra de ocupação */}
                                 <div className="grid grid-cols-2 gap-3">
                                     <div className="bg-[#6032F6]/5 rounded-2xl px-3.5 py-2.5">
                                         <span className="block text-[10px] font-black uppercase tracking-wider text-[#17181A]/50">Valor carregado</span>
@@ -904,7 +901,6 @@ export default function DeliveryCalendarPage() {
                                     </div>
                                 </div>
 
-                                {/* Pedidos por situação */}
                                 <ul className="divide-y divide-black/5">
                                     {allOrders
                                         .filter(o => knapsackResult.selectedOrderIds.includes(o.id)

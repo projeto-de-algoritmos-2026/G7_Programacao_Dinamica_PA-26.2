@@ -1,17 +1,8 @@
-"""
-Módulo de Programação Dinâmica - Problema da Mochila 0/1 (Knapsack)
-Disciplina: Projeto de Algoritmos (PA)
-
-Aplicação: Carregamento do Veículo.
-Cada tipo de transporte do entregador suporta um peso máximo de carga (W).
-Cada pedido i possui um peso w_i e um valor v_i. O objetivo é escolher o
-subconjunto de pedidos que cabe no veículo e que maximiza o valor total.
-"""
+"""Mochila 0/1 (Knapsack) aplicada ao carregamento do veículo de entrega."""
 
 import math
 from typing import Any, Dict, List, Optional
 
-# Capacidade máxima de carga (kg) por tipo de transporte
 VEHICLE_CAPACITY_KG = {
     "walk": 3.0,
     "bike": 8.0,
@@ -19,26 +10,30 @@ VEHICLE_CAPACITY_KG = {
     "car": 150.0,
 }
 
-# A PD trabalha com pesos inteiros: 1 unidade = 0,1 kg (100 g)
+# Pesos inteiros em unidades de 100 g
 UNITS_PER_KG = 10
 
-# Limite de capacidade aceito: a tabela tem W + 1 colunas, então uma capacidade
-# muito grande (O(n * W) pseudo-polinomial) travaria o servidor
+# A tabela cresce com W (pseudo-polinomial)
 MAX_CAPACITY_KG = 1000.0
 
 
 def kg_to_units(weight_kg: float) -> int:
-    """Converte um peso em kg para unidades inteiras de 100 g."""
     return int(round(weight_kg * UNITS_PER_KG))
 
 
+def to_number(raw: Any, field: str) -> float:
+    if raw is None:
+        return 0.0
+    try:
+        number = float(raw)
+    except (TypeError, ValueError):
+        raise ValueError(f"O {field} deve ser um número.") from None
+    if not math.isfinite(number):
+        raise ValueError(f"O {field} deve ser um número finito.")
+    return number
+
+
 def prepare_items(orders: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """
-    Transforma os pedidos em itens da mochila:
-      - id:     identificador do pedido
-      - weight: peso w_i em unidades inteiras
-      - value:  valor v_i do pedido (totalPrice)
-    """
     items = []
     for position, order in enumerate(orders, start=1):
         if order.get("id") is None:
@@ -53,32 +48,8 @@ def prepare_items(orders: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return items
 
 
-def to_number(raw: Any, field: str) -> float:
-    """Converte um campo numérico do pedido; ausente vale 0. Rejeita texto, NaN e infinito."""
-    if raw is None:
-        return 0.0
-    try:
-        number = float(raw)
-    except (TypeError, ValueError):
-        raise ValueError(f"O {field} deve ser um número.") from None
-    if not math.isfinite(number):
-        raise ValueError(f"O {field} deve ser um número finito.")
-    return number
-
-
 def build_knapsack_table(items: List[Dict[str, Any]], capacity: int) -> List[List[float]]:
-    """
-    Monta a tabela da Programação Dinâmica (bottom-up).
-
-    OPT(i, w) = maior valor usando apenas os i primeiros pedidos com capacidade w.
-
-    Recorrência:
-      OPT(0, w) = 0
-      OPT(i, w) = OPT(i-1, w)                                   se w_i > w
-      OPT(i, w) = max(OPT(i-1, w), v_i + OPT(i-1, w - w_i))     caso contrário
-
-    Complexidade: O(n * W) de tempo e espaço.
-    """
+    """OPT(i, w) = max(OPT(i-1, w), v_i + OPT(i-1, w - w_i)). O(n * W)."""
     n = len(items)
     opt = [[0.0] * (capacity + 1) for _ in range(n + 1)]
 
@@ -99,15 +70,7 @@ def find_selected_items(
     opt: List[List[float]],
     capacity: int
 ) -> List[Dict[str, Any]]:
-    """
-    Traceback: percorre a tabela de trás para frente para descobrir quais pedidos
-    entraram na solução ótima.
-
-    Se OPT(i, w) == OPT(i-1, w), o pedido i não foi escolhido.
-    Caso contrário, ele foi escolhido e a capacidade restante passa a ser w - w_i.
-
-    Complexidade: O(n).
-    """
+    """Traceback: o pedido i entrou se OPT(i, w) != OPT(i-1, w). O(n)."""
     selected = []
     w = capacity
     for i in range(len(items), 0, -1):
@@ -126,18 +89,13 @@ def print_knapsack_log(
     transport: Optional[str],
     max_columns: int = 8
 ) -> None:
-    """
-    Imprime no terminal o passo a passo didático da PD:
-    os itens, uma amostra da tabela OPT(i, w) e a decisão do traceback para cada pedido.
-    """
     print("\n------ MOCHILA 0/1 - CARREGAMENTO DO VEICULO (PROGRAMACAO DINAMICA) ------")
     print(f"Transporte: {transport} | Capacidade: {capacity / UNITS_PER_KG:.1f} kg ({capacity} unidades de 100 g)")
     print(f"Pedidos analisados: {len(items)} | Tabela OPT: {len(items) + 1} x {capacity + 1}")
     for item in items:
         print(f"  Pedido #{item['id']}: peso = {item['weight'] / UNITS_PER_KG:.1f} kg | valor = R$ {item['value']:.2f}")
 
-    # Amostra de colunas igualmente espaçadas (a tabela completa pode ter milhares de colunas)
-    # sempre incluindo w = 0 e w = W, sem colunas repetidas ou coladas no final
+    # Amostra de colunas igualmente espaçadas, de w = 0 até w = W
     intervals = max(1, max_columns - 1)
     columns = sorted({round(k * capacity / intervals) for k in range(intervals + 1)})
     print("--------------------------------------------------------------------------")
@@ -160,8 +118,8 @@ def print_knapsack_log(
             print(f"  [DESCARTADO] Pedido #{item['id']}: OPT({i}, {w}) = OPT({i - 1}, {w}) = {opt[i][w]:.2f}")
 
     used = sum(item["weight"] for item in selected)
-    print("--------------------------------------------------------------------------")
     loaded_labels = ", ".join(f"#{item['id']}" for item in selected) or "nenhum"
+    print("--------------------------------------------------------------------------")
     print(f"Pedidos carregados: {loaded_labels}")
     print(f"Peso utilizado: {used / UNITS_PER_KG:.1f} kg de {capacity / UNITS_PER_KG:.1f} kg")
     print(f"Valor total: R$ {opt[len(items)][capacity]:.2f}")
@@ -174,10 +132,6 @@ def run_knapsack(
     capacity_kg: Optional[float] = None,
     verbose: bool = True
 ) -> Dict[str, Any]:
-    """
-    Executa o carregamento ótimo do veículo.
-    A capacidade vem do tipo de transporte ou pode ser informada diretamente (capacity_kg).
-    """
     if capacity_kg is None:
         if transport not in VEHICLE_CAPACITY_KG:
             raise ValueError("Tipo de transporte inválido. Use 'walk', 'bike', 'moto' ou 'car'.")
