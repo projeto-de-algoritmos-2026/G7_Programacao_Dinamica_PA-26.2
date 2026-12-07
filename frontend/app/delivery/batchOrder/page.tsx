@@ -10,7 +10,9 @@ import {
     compareSchedulingStrategiesAPI,
     calculateChainRouteAPI,
     evaluateManualRouteAPI,
-    type ManualRouteEvaluation
+    calculateKnapsackAPI,
+    type ManualRouteEvaluation,
+    type KnapsackResult
 } from "../../../api/api";
 import {
     geocodeCEP,
@@ -51,6 +53,9 @@ const MultiStopDeliveryMap = dynamic(
 );
 
 // Coordenadas conhecidas dos CEPs de demonstração para carregamento instantâneo
+// Capacidade de carga (kg) por transporte
+const VEHICLE_CAPACITY_KG: Record<string, number> = { walk: 3, bike: 8, moto: 20, car: 150 };
+
 const KNOWN_COORDS: Record<string, { lat: number; lon: number; address: string }> = {
     "70040-010": { lat: -15.7981, lon: -47.8825, address: "Setor Bancário Sul (SBS), Brasília/DF" },
     "70710-500": { lat: -15.7725, lon: -47.8860, address: "SHCGN 702/703 - Asa Norte, Brasília/DF" },
@@ -96,6 +101,38 @@ export default function DeliveryCalendarPage() {
 
     const [findingTwins, setFindingTwins] = useState(false);
     const [closestPairCoords, setClosestPairCoords] = useState<[number, number][]>([]);
+
+    // Mochila 0/1
+    const [knapsackResult, setKnapsackResult] = useState<KnapsackResult | null>(null);
+    const [calculatingLoad, setCalculatingLoad] = useState(false);
+
+    // Invalida a carga ao trocar o transporte ou a lista de pedidos
+    const availableOrderIdsKey = allOrders.map(o => o.id).join(",");
+    useEffect(() => {
+        setKnapsackResult(null);
+    }, [transport, availableOrderIdsKey]);
+
+    const handleCalculateLoad = async () => {
+        setCalculatingLoad(true);
+        try {
+            const result = await calculateKnapsackAPI({
+                orders: allOrders.map(o => ({ id: o.id, weightKg: o.weightKg ?? 0, totalPrice: o.totalPrice ?? 0 })),
+                transport
+            });
+            setKnapsackResult(result);
+            toast.success(`Carga ideal calculada: ${result.selectedOrderIds.length} pedido(s), ${result.totalWeightKg} kg.`);
+        } catch (err: any) {
+            toast.error(err.message || "Erro ao calcular o carregamento do veículo.");
+        } finally {
+            setCalculatingLoad(false);
+        }
+    };
+
+    const handleUseLoadAsBatch = () => {
+        if (!knapsackResult || knapsackResult.selectedOrderIds.length === 0) return;
+        setSelectedOrderIds(knapsackResult.selectedOrderIds);
+        toast.info(`Lote atualizado com os ${knapsackResult.selectedOrderIds.length} pedido(s) carregados. Clique em Otimizar Agenda.`);
+    };
 
     const handleFindTwins = async () => {
         setFindingTwins(true);
@@ -591,7 +628,7 @@ export default function DeliveryCalendarPage() {
                         <div>
                             <div className="flex items-center gap-2">
                                 <span className="bg-[#6032F6] text-white px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider">
-                                    Greed • Algoritmos Ambiciosos
+                                    PD • Programação Dinâmica
                                 </span>
                                 <span className="text-zinc-400 text-xs font-semibold hidden md:inline">
                                     Projeto de Algoritmos 2026.2
@@ -795,6 +832,120 @@ export default function DeliveryCalendarPage() {
                         </div>
                     </div>
 
+                    {/* Bloco 1.5: Carregamento do Veículo */}
+                    <div className="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-black/5">
+                        <div className="flex items-center justify-between mb-3">
+                            <h2 className="text-sm font-black uppercase tracking-wider text-[#17181A] flex items-center gap-2">
+                                <FiPackage className="text-[#6032F6]" />
+                                Carregamento do Veículo
+                            </h2>
+                            <span className="text-[11px] font-bold text-[#17181A]/40 uppercase">Mochila 0/1</span>
+                        </div>
+                        <p className="text-[11px] font-medium text-[#17181A]/60 mb-3">
+                            Escolhe, entre os pedidos disponíveis, a combinação de maior valor que cabe na
+                            capacidade de carga do transporte selecionado.
+                        </p>
+                        <div className="flex items-center justify-between gap-3 bg-[#F5F2EB] rounded-2xl px-3.5 py-2.5 mb-3">
+                            <span className="text-[11px] font-black uppercase tracking-wider text-[#17181A]/60">
+                                Capacidade de carga
+                            </span>
+                            <span className="text-xs font-black text-[#17181A]">
+                                {VEHICLE_CAPACITY_KG[transport]} kg
+                            </span>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={handleCalculateLoad}
+                            disabled={calculatingLoad || allOrders.length === 0}
+                            className="w-full py-3 rounded-2xl bg-[#17181A] hover:bg-black active:scale-[0.99] disabled:opacity-50 text-white text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-2"
+                        >
+                            {calculatingLoad ? (
+                                <>
+                                    <div className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full" />
+                                    <span>Calculando carga...</span>
+                                </>
+                            ) : (
+                                <>
+                                    <FiPackage size={15} />
+                                    <span>Calcular Carga Ideal</span>
+                                </>
+                            )}
+                        </button>
+
+                        {knapsackResult && (
+                            <div className="mt-4 space-y-3" role="status" aria-live="polite">
+                                <div className="grid grid-cols-2 gap-3">
+                                    <div className="bg-[#6032F6]/5 rounded-2xl px-3.5 py-2.5">
+                                        <span className="block text-[10px] font-black uppercase tracking-wider text-[#17181A]/50">Valor carregado</span>
+                                        <span className="text-sm font-black text-[#6032F6]">
+                                            R$ {knapsackResult.totalValue.toFixed(2).replace(".", ",")}
+                                        </span>
+                                    </div>
+                                    <div className="bg-[#6032F6]/5 rounded-2xl px-3.5 py-2.5">
+                                        <span className="block text-[10px] font-black uppercase tracking-wider text-[#17181A]/50">Peso utilizado</span>
+                                        <span className="text-sm font-black text-[#17181A]">
+                                            {knapsackResult.totalWeightKg} / {knapsackResult.capacityKg} kg
+                                        </span>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div className="flex justify-between text-[10px] font-bold text-[#17181A]/50 mb-1">
+                                        <span>Ocupação do veículo</span>
+                                        <span>{knapsackResult.usedCapacityPercent}%</span>
+                                    </div>
+                                    <div className="h-2 rounded-full bg-[#F5F2EB] overflow-hidden">
+                                        <div
+                                            className="h-full bg-[#6032F6] rounded-full transition-all"
+                                            style={{ width: `${Math.min(100, knapsackResult.usedCapacityPercent)}%` }}
+                                        />
+                                    </div>
+                                </div>
+
+                                <ul className="divide-y divide-black/5">
+                                    {allOrders
+                                        .filter(o => knapsackResult.selectedOrderIds.includes(o.id)
+                                            || knapsackResult.leftOutOrderIds.includes(o.id)
+                                            || knapsackResult.oversizedOrderIds.includes(o.id))
+                                        .map(order => {
+                                            const status = knapsackResult.selectedOrderIds.includes(order.id)
+                                                ? "selected"
+                                                : knapsackResult.oversizedOrderIds.includes(order.id) ? "oversized" : "leftOut";
+                                            return (
+                                                <li key={order.id} className="flex items-center justify-between gap-2 py-2">
+                                                    <div className="min-w-0">
+                                                        <p className="text-xs font-bold text-[#17181A] truncate">
+                                                            Pedido #{order.id} · {order.customerName}
+                                                        </p>
+                                                        <p className="text-[10px] font-semibold text-[#17181A]/50">
+                                                            {order.weightKg ?? 0} kg · R$ {order.totalPrice?.toFixed(2).replace(".", ",")}
+                                                        </p>
+                                                    </div>
+                                                    <span className={`shrink-0 px-2 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider ${status === "selected"
+                                                        ? "bg-emerald-100 text-emerald-700"
+                                                        : status === "oversized" ? "bg-rose-100 text-rose-700" : "bg-zinc-100 text-zinc-500"
+                                                        }`}>
+                                                        {{ selected: "Carregado", leftOut: "Fora da carga", oversized: "Excede o veículo" }[status]}
+                                                    </span>
+                                                </li>
+                                            );
+                                        })}
+                                </ul>
+                                <button
+                                    type="button"
+                                    onClick={handleUseLoadAsBatch}
+                                    disabled={knapsackResult.selectedOrderIds.length === 0}
+                                    className="w-full py-2.5 rounded-2xl bg-[#6032F6] hover:bg-[#5227DF] active:scale-[0.99] disabled:opacity-50 text-white text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-2"
+                                >
+                                    <FiCheckCircle size={14} />
+                                    <span>Usar Carga como Lote</span>
+                                </button>
+                                <p className="text-[10px] font-medium text-[#17181A]/40">
+                                    Tabela OPT(i, w) com {knapsackResult.tableSize.rows} x {knapsackResult.tableSize.columns} posições (pesos em unidades de 100 g).
+                                </p>
+                            </div>
+                        )}
+                    </div>
+
                     {/* Bloco 2: Seleção de Pedidos do Lote */}
                     <div className="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-black/5 flex-1 flex flex-col">
                         <div className="flex items-center justify-between mb-4">
@@ -922,6 +1073,7 @@ export default function DeliveryCalendarPage() {
                                                     </p>
                                                     <p className="text-[10px] font-bold text-[#6032F6]">
                                                         R$ {order.totalPrice?.toFixed(2).replace(".", ",")}
+                                                        <span className="text-[#17181A]/40 font-semibold"> · {order.weightKg ?? 0} kg</span>
                                                     </p>
                                                 </div>
                                             </div>
