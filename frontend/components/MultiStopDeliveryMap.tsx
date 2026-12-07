@@ -18,6 +18,7 @@ export interface MapStop {
     deadlineFormatted?: string;
     latenessMinutes?: number;
     isDelayed?: boolean;
+    auditStatus?: 'skipped' | 'swapped' | 'extra';
 }
 
 interface MultiStopDeliveryMapProps {
@@ -123,23 +124,56 @@ export default function MultiStopDeliveryMap({
 
             const isOrigin = stop.stopIndex === 0;
             const isDelayed = stop.isDelayed;
+            const auditStatus = stop.auditStatus;
 
             // Cores e estilos do badge
             const bgClass = isOrigin
                 ? 'bg-[#17181A] text-white border-2 border-[#6032F6]'
+                : auditStatus === 'skipped'
+                ? 'bg-rose-600 text-white border-2 border-white'
+                : auditStatus === 'swapped'
+                ? 'bg-amber-500 text-white border-2 border-white'
+                : auditStatus === 'extra'
+                ? 'bg-sky-600 text-white border-2 border-white'
                 : isDelayed
                 ? 'bg-rose-600 text-white border-2 border-white'
                 : 'bg-[#6032F6] text-white border-2 border-white';
 
-            const badgeText = isOrigin ? 'ORIGEM' : `${stop.stopIndex}`;
+            const badgeText = isOrigin
+                ? 'ORIGEM'
+                : auditStatus === 'skipped'
+                ? 'PULADA'
+                : auditStatus === 'swapped'
+                ? 'TROCA'
+                : auditStatus === 'extra'
+                ? 'EXTRA'
+                : `${stop.stopIndex}`;
             const subLabel = isOrigin ? 'Depósito' : stop.customerName || `Pedido #${stop.orderId}`;
+            const auditLabel = auditStatus === 'skipped'
+                ? 'Parada planejada não realizada'
+                : auditStatus === 'swapped'
+                ? 'Parada diferente da planejada'
+                : auditStatus === 'extra'
+                ? 'Parada extra não planejada'
+                : '';
+            const pointerClass = isOrigin
+                ? 'bg-[#17181A]'
+                : auditStatus === 'skipped'
+                ? 'bg-rose-600'
+                : auditStatus === 'swapped'
+                ? 'bg-amber-500'
+                : auditStatus === 'extra'
+                ? 'bg-sky-600'
+                : isDelayed
+                ? 'bg-rose-600'
+                : 'bg-[#6032F6]';
 
             const customHtml = `
                 <div class="group relative flex flex-col items-center cursor-pointer select-none transition-transform hover:scale-110">
                     <div class="px-2.5 py-1 rounded-full shadow-xl font-black text-xs flex items-center justify-center gap-1 ${bgClass} transition-all">
                         ${isOrigin ? '🏭' : '📦'} <span>${badgeText}</span>
                     </div>
-                    <div class="w-2 h-2 rotate-45 -mt-1 ${isOrigin ? 'bg-[#17181A]' : isDelayed ? 'bg-rose-600' : 'bg-[#6032F6]'} shadow-sm"></div>
+                    <div class="w-2 h-2 rotate-45 -mt-1 ${pointerClass} shadow-sm"></div>
                     <div class="mt-1 px-2 py-0.5 rounded-md bg-[#17181A]/90 text-white font-bold text-[10px] whitespace-nowrap shadow-md hidden sm:block">
                         ${subLabel}
                     </div>
@@ -162,17 +196,18 @@ export default function MultiStopDeliveryMap({
                     <div style="font-size: 11px; color: #666; margin-bottom: 6px;">
                         ${stop.address || stop.cep || ''}
                     </div>
-                    ${!isOrigin ? `
+                    ${auditLabel ? `<div style="font-size: 11px; font-weight: bold; color: ${auditStatus === 'skipped' ? '#DC2626' : auditStatus === 'swapped' ? '#D97706' : '#0284C7'}; margin-bottom: 6px;">${auditLabel}</div>` : ''}
+                    ${isOrigin ? `
+                    <div style="background: #F5F2EB; border-radius: 8px; padding: 6px 8px; font-size: 11px;">
+                        <div><strong>Saída do Lote:</strong> ${stop.arrivalFormatted || '09:00'}</div>
+                    </div>
+                    ` : auditStatus === 'extra' ? '' : `
                     <div style="background: #F5F2EB; border-radius: 8px; padding: 6px 8px; font-size: 11px; margin-top: 4px;">
                         <div><strong>Chegada Prevista:</strong> ${stop.arrivalFormatted || '--:--'}</div>
                         <div><strong>Prazo (Deadline):</strong> ${stop.deadlineFormatted || '--:--'}</div>
                         <div style="margin-top: 3px; font-weight: bold; color: ${isDelayed ? '#DC2626' : '#16A34A'};">
                             ${isDelayed ? `⚠️ Atraso: ${stop.latenessMinutes} min` : '✅ Dentro do prazo'}
                         </div>
-                    </div>
-                    ` : `
-                    <div style="background: #F5F2EB; border-radius: 8px; padding: 6px 8px; font-size: 11px;">
-                        <div><strong>Saída do Lote:</strong> ${stop.arrivalFormatted || '09:00'}</div>
                     </div>
                     `}
                 </div>
@@ -225,7 +260,7 @@ export default function MultiStopDeliveryMap({
 
             polylineRef.current = routeLine;
 
-            map.fitBounds(routeLine.getBounds(), { padding: [60, 60] });
+            map.fitBounds(bounds.extend(routeLine.getBounds()), { padding: [60, 60] });
         } else if (bounds.isValid()) {
             map.fitBounds(bounds, { padding: [50, 50] });
         }

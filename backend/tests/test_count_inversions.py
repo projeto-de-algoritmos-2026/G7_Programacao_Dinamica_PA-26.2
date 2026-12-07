@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.algoritmos.count_inversions import count_inversions, evaluate_manual_route
+from app.algoritmos.sequence_alignment import align_sequences
 
 
 class InversionCountTests(unittest.TestCase):
@@ -70,6 +71,51 @@ class InversionCountTests(unittest.TestCase):
         self.assertEqual(evaluate_manual_route(orders, [7, 42])["inversions"], 1)
 
 
+class SequenceAlignmentTests(unittest.TestCase):
+    def test_exact_alignment_and_cost_matrix(self):
+        result = align_sequences([7, 19, 42], [7, 19, 42])
+        self.assertEqual(result["costMatrix"], [
+            [0, 1, 2, 3],
+            [1, 0, 1, 2],
+            [2, 1, 0, 1],
+            [3, 2, 1, 0],
+        ])
+        self.assertEqual([item["status"] for item in result["alignment"]], ["match"] * 3)
+        self.assertEqual(result["fidelityScore"], 100)
+
+    def test_traceback_identifies_skipped_extra_and_swapped_stops(self):
+        result = align_sequences([1, 2, 3], [1, 4, 3, 5], swap_cost=3)
+        self.assertEqual(
+            result["alignment"],
+            [
+                {"status": "match", "plannedOrderId": 1, "actualOrderId": 1},
+                {"status": "skipped", "plannedOrderId": 2, "actualOrderId": None},
+                {"status": "extra", "plannedOrderId": None, "actualOrderId": 4},
+                {"status": "match", "plannedOrderId": 3, "actualOrderId": 3},
+                {"status": "extra", "plannedOrderId": None, "actualOrderId": 5},
+            ],
+        )
+        self.assertEqual(result["skippedCount"], 1)
+        self.assertEqual(result["extraCount"], 2)
+        self.assertEqual(result["swappedCount"], 0)
+
+        swapped = align_sequences([1], [2])
+        self.assertEqual(swapped["alignment"][0]["status"], "swapped")
+        self.assertEqual(swapped["editCost"], 1)
+
+    def test_empty_sequences_duplicates_and_invalid_costs(self):
+        self.assertEqual(align_sequences([], [])["fidelityScore"], 100)
+        only_skips = align_sequences([1, 2], [])
+        self.assertEqual(only_skips["skippedCount"], 2)
+        self.assertEqual(only_skips["fidelityScore"], 0)
+        repeated = align_sequences([1, 1], [1])
+        self.assertEqual(repeated["skippedCount"], 1)
+        for gap_cost, swap_cost in ((0, 1), (1, 0)):
+            with self.subTest(gap_cost=gap_cost, swap_cost=swap_cost):
+                with self.assertRaises(ValueError):
+                    align_sequences([1], [2], gap_cost, swap_cost)
+
+
 class ManualRouteEndpointTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -117,6 +163,23 @@ class ManualRouteEndpointTests(unittest.TestCase):
             with self.subTest(changes=changes):
                 response = self.client.post("/api/schedule/count-inversions", json={**self.payload, **changes})
                 self.assertEqual(response.status_code, 422)
+
+    def test_sequence_alignment_endpoint_returns_traceback_and_matrix(self):
+        response = self.client.post(
+            "/api/schedule/sequence-alignment",
+            json={"plannedOrderIds": [1, 2], "actualOrderIds": [1, 3]},
+        )
+        self.assertEqual(response.status_code, 200)
+        result = response.json()
+        self.assertEqual(result["costMatrix"], [[0, 1, 2], [1, 0, 1], [2, 1, 1]])
+        self.assertEqual(result["alignment"][1]["status"], "swapped")
+
+    def test_sequence_alignment_endpoint_rejects_nonpositive_costs(self):
+        response = self.client.post(
+            "/api/schedule/sequence-alignment",
+            json={"plannedOrderIds": [1], "actualOrderIds": [2], "gapCost": 0},
+        )
+        self.assertEqual(response.status_code, 422)
 
 
 if __name__ == "__main__":
