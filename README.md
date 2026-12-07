@@ -12,50 +12,62 @@ Conteúdo da Disciplina: Programação Dinâmica (PD)<br>
 
 ## Sobre
 
-Este projeto foi desenvolvido para a disciplina de **Projeto de Algoritmos (PA) - 2026.2**, com foco na aplicação prática do paradigma de **Programação Dinâmica (Dynamic Programming)** em um cenário real de logística, planejamento e roteamento de entregas.
+Este projeto foi desenvolvido para a disciplina de **Projeto de Algoritmos (PA) 2026.2**, com foco na aplicação prática do paradigma de **Programação Dinâmica (Dynamic Programming)** em um cenário real de logística, planejamento e roteamento de entregas.
 
-A aplicação continua evoluindo o ecossistema da plataforma **stock.io**, construído ao longo das entregas anteriores (Grafos, Algoritmos Gulosos e Dividir e Conquistar). Nesta entrega foram integrados dois algoritmos de Programação Dinâmica:
+A aplicação continua evoluindo o ecossistema da plataforma **Stock.io**, construído ao longo das entregas anteriores (Grafos, Algoritmos Gulosos e Dividir e Conquistar). Nesta entrega foram integrados dois algoritmos de Programação Dinâmica na tela **Calendário de Entregas & Agenda de Lotes**:
 
-1. **Mochila 0/1 (0/1 Knapsack Problem):** Adaptado como **Carregamento do Veículo**. Cada transporte do entregador (a pé, bike, moto ou carro) possui uma capacidade máxima de carga, e cada pedido possui um peso e um valor. O algoritmo escolhe, entre os pedidos disponíveis, a combinação de **maior valor total que cabe no veículo**, em tempo $O(n \cdot W)$.
-2. **_(Algoritmo do Johnnatan — seção em desenvolvimento)_**
+1. **Mochila 0/1 (0/1 Knapsack Problem):** adaptado como **Carregamento do Veículo**. Cada transporte do entregador (a pé, bike, moto ou carro) possui uma capacidade máxima de carga, e cada pedido possui um peso e um valor. O algoritmo escolhe, entre os pedidos disponíveis, a combinação de **maior valor total que cabe no veículo**, em tempo $O(n \cdot W)$.
+2. **Sequence Alignment (Alinhamento de Sequências):** adaptado como **Auditoria de Rota**. Compara a sequência de entregas planejada pela agenda (EDF) com a sequência que o entregador realmente executou, calculando o **custo mínimo de edição** entre as duas e classificando cada parada como correta, trocada, pulada ou extra, em tempo $O(m \cdot n)$.
+
+Os dois algoritmos se complementam no fluxo de entregas: a **mochila decide o que levar**, o **Minimize Lateness decide em que ordem entregar** e o **Sequence Alignment audita o que foi realmente feito**.
 
 Como suporte e continuidade do ecossistema:
-- **Scheduling to Minimize Lateness (EDF):** Define a ordem de entrega dos pedidos carregados com base nos prazos limites;
-- **Selecting Breakpoints (Algoritmo do Caminhoneiro):** Identifica paradas necessárias para recarga conforme a autonomia do veículo;
-- **Counting Inversions** e **Closest Pair of Points:** Avaliação da fila manual e localização de entregas gêmeas (Dividir e Conquistar);
-- **Dijkstra** e **Bellman-Ford:** Motores de caminho mínimo para traçado contínuo da malha viária e cálculo de distâncias.
+- **Scheduling to Minimize Lateness (EDF):** define a ordem de entrega dos pedidos carregados com base nos prazos limites;
+- **Selecting Breakpoints (Algoritmo do Caminhoneiro):** identifica paradas necessárias para recarga conforme a autonomia do veículo;
+- **Counting Inversions** e **Closest Pair of Points:** avaliação da fila manual e localização de entregas gêmeas (Dividir e Conquistar);
+- **Dijkstra** e **Bellman-Ford:** motores de caminho mínimo para traçado contínuo da malha viária e cálculo de distâncias.
 
 ---
 
 ## Screenshots
 
-![Card de Carregamento do Veículo](assets/mochila_card.png)
+![Tela inicial do Stock.io](assets/1-telaInicial.png)
 
-*Figura 1: Card de Carregamento do Veículo com a bike (8 kg) — a PD carrega os pedidos #103, #104 e #106 (7,9 kg) e alcança R$ 3.747,90, deixando de fora o tênis e o teclado.*
+*Figura 1: Tela inicial da plataforma Stock.io.*
 
-![Comparativo entre veículos](assets/mochila_veiculos.png)
+### Mochila 0/1 (Carregamento do Veículo)
 
-*Figura 2: O mesmo lote de pedidos carregado a pé (3 kg) e de carro (150 kg) — cada capacidade gera uma solução ótima diferente.*
+![Card de Carregamento do Veículo](assets/2-mochila-interface.png)
 
-![Carga usada como lote](assets/mochila_lote.png)
+*Figura 2: Card de Carregamento do Veículo com a bike (8 kg). A PD carrega os pedidos #103, #104 e #106 (7,9 kg) e alcança R$ 3.747,90, deixando de fora o tênis e o teclado. O pedido #105 (22 kg) é marcado como "Excede o veículo".*
 
-*Figura 3: Botão "Usar Carga como Lote" — os pedidos carregados passam a compor o lote que segue para a agenda (Minimize Lateness).*
+![Implementação da tabela OPT e do traceback](assets/3-mochila-codigo.png)
 
-![Agenda e rota dos pedidos carregados](assets/mochila_agenda.png)
+*Figura 3: Implementação da tabela OPT(i, w) bottom-up e do traceback que recupera os pedidos escolhidos.*
 
-*Figura 4: Após "Otimizar Agenda", os pedidos carregados pela mochila são ordenados pelo Minimize Lateness (EDF) e a rota em cadeia é traçada no mapa — a mochila decide o que levar e o EDF decide em que ordem entregar.*
+![Log da mochila no terminal](assets/4-mochila-terminal.png)
 
-![Implementação da tabela OPT](assets/mochila_codigo.png)
+*Figura 4: Log didático no terminal do backend, com a amostra da tabela OPT(i, w) e a decisão do traceback para cada pedido.*
 
-*Figura 5: Implementação da tabela OPT(i, w) bottom-up e do traceback que recupera os pedidos escolhidos.*
+### Sequence Alignment (Auditoria de Rota)
 
-![Log da PD no terminal](assets/mochila_terminal.png)
+![Auditoria de Rota](assets/5-alinhamento-interface.png)
 
-*Figura 6: Log didático no terminal do backend — amostra da tabela OPT(i, w) e decisão do traceback para cada pedido.*
+*Figura 5: Auditoria de Rota após "Otimizar Agenda". A fila planejada pelo EDF era 104, 103, 106 e a sequência realizada foi 104, 101, 106. O alinhamento encontra custo 1 (uma troca: planejada #103, realizada #101), fidelidade de 66,7%, exibe a tabela de custos e destaca a parada trocada no mapa.*
 
-![Testes automatizados](assets/mochila_testes.png)
+![Implementação do Sequence Alignment](assets/6-alinhamento-codigo.png)
 
-*Figura 7: Suíte de testes da mochila, incluindo a comparação com força bruta em 200 lotes aleatórios.*
+*Figura 6: Implementação da matriz de custos do alinhamento e do traceback que classifica cada posição.*
+
+![Log do alinhamento no terminal](assets/7-alinhamento-terminal.png)
+
+*Figura 7: Log no terminal do backend com as sequências planejada e realizada, a matriz de custos e o alinhamento resultante.*
+
+### Terminais
+
+![Frontend e backend em execução](assets/8-terminais.png)
+
+*Figura 8: Frontend (Next.js) e backend (FastAPI) em execução simultânea.*
 
 ---
 
@@ -80,8 +92,9 @@ O projeto está dividido em duas partes principais:
 - **Banco de Dados:** PostgreSQL / Supabase
 - **Algoritmos Implementados:**
   - **Programação Dinâmica:**
-    - `Mochila 0/1 (Knapsack)` — Carregamento do Veículo
-    - `Bellman-Ford` — menor caminho na malha viária
+    - `Mochila 0/1 (Knapsack)`: Carregamento do Veículo
+    - `Sequence Alignment`: Auditoria de Rota
+    - `Bellman-Ford`: menor caminho na malha viária
   - **Dividir e Conquistar:** Counting Inversions e Closest Pair of Points
   - **Algoritmos Gulosos:** Scheduling to Minimize Lateness (EDF) e Selecting Breakpoints
   - **Grafos / Menor Caminho:** Dijkstra
@@ -119,7 +132,7 @@ O guloso enche o veículo de itens "eficientes" e pequenos e depois não consegu
 
 #### Subproblema e Recorrência
 
-Como no Weighted Interval Scheduling, considera-se o último pedido $i$: ele está ou não está na solução ótima. Porém, saber apenas *quais pedidos* já foram considerados não basta — é preciso saber **quanto de capacidade ainda resta**. Por isso o subproblema ganha uma variável a mais:
+Como no Weighted Interval Scheduling, considera-se o último pedido $i$: ele está ou não está na solução ótima. Porém, saber apenas *quais pedidos* já foram considerados não basta, é preciso saber também **quanto de capacidade ainda resta**. Por isso o subproblema ganha uma variável a mais:
 
 $$
 OPT(i, w) = \text{maior valor usando apenas os pedidos } 1, \dots, i \text{ com capacidade } w
@@ -157,7 +170,7 @@ O algoritmo é **pseudo-polinomial**: o tempo depende do **valor numérico** da 
 
 #### Adaptação ao Sistema
 
-1. **Pesos inteiros:** a PD indexa a tabela pela capacidade, então os pesos precisam ser inteiros. Os pesos em kg são convertidos para **unidades de 100 g** (1,2 kg → 12 unidades). Com a bike (8 kg), a tabela tem $7 \times 81$ posições;
+1. **Pesos inteiros:** a PD indexa a tabela pela capacidade, então os pesos precisam ser inteiros. Os pesos em kg são convertidos para **unidades de 100 g** (1,2 kg equivale a 12 unidades). Com a bike (8 kg), a tabela tem $7 \times 81$ posições;
 2. **Peso de cada pedido:** soma de `quantidade × peso do produto` para todos os itens do pedido (campo `weightKg` retornado em `/api/orders`);
 3. **Valor de cada pedido:** valor total do pedido (`totalPrice`);
 4. **Capacidade de carga por transporte:**
@@ -174,16 +187,6 @@ O algoritmo é **pseudo-polinomial**: o tempo depende do **valor numérico** da 
    - **Fora da carga:** caberia sozinho no veículo, mas não compensa na combinação ótima;
    - **Excede o veículo:** é mais pesado que a capacidade total do transporte.
 
-#### Integração com o Fluxo de Entregas
-
-A mochila decide **o que levar** e o Minimize Lateness decide **em que ordem entregar**:
-
-1. O entregador escolhe o transporte e clica em **Calcular Carga Ideal**;
-2. O frontend envia os pedidos para `POST /api/load/knapsack`;
-3. O card exibe o valor carregado, o peso utilizado, a ocupação do veículo e a situação de cada pedido;
-4. Em **Usar Carga como Lote**, os pedidos carregados passam a compor o lote;
-5. Em **Otimizar Agenda**, o lote segue para o Minimize Lateness (EDF) e para o traçado da rota em cadeia.
-
 #### Comparativo entre Veículos (Pedidos de Demonstração)
 
 | Transporte | Pedidos carregados | Peso utilizado | Valor carregado |
@@ -193,40 +196,9 @@ A mochila decide **o que levar** e o Minimize Lateness decide **em que ordem ent
 | Moto (20 kg) | #101, #102, #103, #104, #106 | 10,2 kg | R$ 4.897,80 |
 | Carro (150 kg) | Todos | 32,2 kg | R$ 6.147,80 |
 
-#### Logs no Terminal (Rastreamento Didático)
+#### Endpoint
 
-O backend imprime no terminal uma amostra da tabela $OPT(i, w)$ e a decisão do traceback para cada pedido:
-
-```text
------- MOCHILA 0/1 - CARREGAMENTO DO VEICULO (PROGRAMACAO DINAMICA) ------
-Transporte: bike | Capacidade: 8.0 kg (80 unidades de 100 g)
-Pedidos analisados: 6 | Tabela OPT: 7 x 81
---------------------------------------------------------------------------
-Tabela OPT(i, w) [amostra de colunas, w em kg]:
-i \ w            0.0       1.1       2.3       3.4       4.6       5.7       6.9       8.0
-0  vazio        0.00      0.00      0.00      0.00      0.00      0.00      0.00      0.00
-1  #101         0.00      0.00    499.90    499.90    499.90    499.90    499.90    499.90
-2  #102         0.00    650.00   1149.90   1149.90   1149.90   1149.90   1149.90   1149.90
-3  #103         0.00   1899.00   2549.00   3048.90   3048.90   3048.90   3048.90   3048.90
-4  #104         0.00   1899.00   2549.00   3048.90   3298.80   3298.80   3298.80   3298.80
-5  #105         0.00   1899.00   2549.00   3048.90   3298.80   3298.80   3298.80   3298.80
-6  #106         0.00   1899.00   2549.00   3048.90   3298.80   3298.80   3298.80   3747.90
---------------------------------------------------------------------------
-Traceback (de OPT(n, W) ate OPT(0, w)):
-  [ESCOLHIDO] Pedido #106: OPT(6, 80) = 3747.90 != OPT(5, 80) -> w = 15
-  [DESCARTADO] Pedido #105: OPT(5, 15) = OPT(4, 15) = 2148.90
-  [ESCOLHIDO] Pedido #104: OPT(4, 15) = 2148.90 != OPT(3, 15) -> w = 6
-  [ESCOLHIDO] Pedido #103: OPT(3, 6) = 1899.00 != OPT(2, 6) -> w = 1
-  [DESCARTADO] Pedido #102: OPT(2, 1) = OPT(1, 1) = 0.00
-  [DESCARTADO] Pedido #101: OPT(1, 1) = OPT(0, 1) = 0.00
---------------------------------------------------------------------------
-Pedidos carregados: #103, #104, #106
-Peso utilizado: 7.9 kg de 8.0 kg
-Valor total: R$ 3747.90
---------------------------------------------------------------------------
-```
-
-Como a tabela completa pode ter milhares de colunas (1.501 no carro), o log exibe colunas igualmente espaçadas, sempre incluindo $w = 0$ e $w = W$.
+`POST /api/load/knapsack` recebe os pedidos (`id`, `weightKg`, `totalPrice`) e o transporte (ou uma capacidade em kg) e retorna os pedidos carregados, os que ficaram de fora, os que excedem o veículo, o valor total, o peso utilizado, a ocupação e o tamanho da tabela. O terminal do backend imprime uma amostra da tabela $OPT(i, w)$ e a decisão do traceback para cada pedido (Figura 4). Como a tabela completa pode ter milhares de colunas (1.501 no carro), o log exibe colunas igualmente espaçadas, sempre incluindo $w = 0$ e $w = W$.
 
 #### Validação e Testes
 
@@ -234,14 +206,81 @@ A suíte [`backend/tests/test_knapsack.py`](backend/tests/test_knapsack.py) cobr
 - Os resultados esperados para os pedidos de demonstração;
 - Um caso em que o guloso "maior valor primeiro" falha (R$ 100) e a PD encontra o ótimo (R$ 120);
 - **Comparação com força bruta** (todos os $2^n$ subconjuntos) em 200 lotes aleatórios;
-- Casos de borda: lote vazio, transporte inválido, capacidade inválida, IDs duplicados, peso/valor negativo ou não numérico;
+- Casos de borda: lote vazio, transporte inválido, capacidade inválida, IDs duplicados, peso ou valor negativo ou não numérico;
 - O endpoint `/api/load/knapsack` via cliente de testes do FastAPI.
 
 ---
 
-### 2. _(Algoritmo do Johnnatan)_
+### 2. Sequence Alignment (Auditoria de Rota)
 
-_Seção em desenvolvimento._
+Depois que a agenda é otimizada, o sistema sabe **em que ordem** as entregas deveriam acontecer. Na prática, o entregador pode inverter paradas, pular uma entrega ou incluir uma parada que não estava no plano. Comparar as duas listas posição a posição não basta: uma única parada extra no começo deslocaria todas as demais e faria a rota parecer completamente errada.
+
+Para medir essa diferença de forma justa foi implementado o **Sequence Alignment por Programação Dinâmica** em [`backend/app/algoritmos/sequence_alignment.py`](backend/app/algoritmos/sequence_alignment.py).
+
+#### Fundamentação Teórica
+
+Dadas a sequência planejada $X = x_1, x_2, \dots, x_m$ (fila EDF) e a sequência realizada $Y = y_1, y_2, \dots, y_n$, um **alinhamento** é um emparelhamento entre posições das duas sequências, sem cruzamentos. Cada posição pode ser:
+
+- **Correta (match):** $x_i = y_j$, custo 0;
+- **Trocada (swapped):** $x_i$ emparelhado com $y_j$ diferente, custo $\alpha$ (troca);
+- **Pulada (skipped):** $x_i$ planejado e não realizado, custo $\delta$ (lacuna);
+- **Extra:** $y_j$ realizado sem estar no plano, custo $\delta$ (lacuna).
+
+O objetivo é encontrar o alinhamento de **custo mínimo**. Por padrão, $\delta = 1$ e $\alpha = 1$.
+
+#### Subproblema e Recorrência
+
+$$
+OPT(i, j) = \text{custo mínimo para alinhar } x_1, \dots, x_i \text{ com } y_1, \dots, y_j
+$$
+
+$$
+OPT(i, j) = \min
+\begin{cases}
+\alpha_{x_i y_j} + OPT(i-1, j-1) \\
+\delta + OPT(i-1, j) \\
+\delta + OPT(i, j-1)
+\end{cases}
+$$
+
+com os casos base $OPT(i, 0) = i \cdot \delta$ e $OPT(0, j) = j \cdot \delta$, em que $\alpha_{x_i y_j} = 0$ se $x_i = y_j$ e $\alpha$ caso contrário.
+
+- **Diagonal:** emparelha $x_i$ com $y_j$ (match ou troca);
+- **Cima:** a parada planejada $x_i$ foi pulada;
+- **Esquerda:** a parada realizada $y_j$ é extra.
+
+A matriz é preenchida **bottom-up** e o custo mínimo de edição é $OPT(m, n)$.
+
+#### Traceback (Classificando as Paradas)
+
+A partir de $OPT(m, n)$, o algoritmo volta pela matriz verificando de qual célula veio o valor ótimo: diagonal com IDs iguais (match), diagonal com custo de troca (swapped), esquerda (extra) ou cima (skipped). Ao final, a lista é invertida para ficar na ordem da rota. Esse passo custa $O(m + n)$.
+
+#### Score de Fidelidade
+
+O custo de edição é normalizado pelo pior caso possível para as duas sequências:
+
+$$
+\text{fidelidade} = 100 \cdot \left(1 - \frac{OPT(m, n)}{|m - n| \cdot \delta + \min(m, n) \cdot \min(\alpha, 2\delta)}\right)
+$$
+
+No exemplo da Figura 5 (planejada 104, 103, 106 e realizada 104, 101, 106), o custo mínimo é 1 de um máximo de 3, resultando em **66,7%** de fidelidade.
+
+#### Complexidade
+
+- **Tempo:** $O(m \cdot n)$ para preencher a matriz + $O(m + n)$ para o traceback;
+- **Espaço:** $O(m \cdot n)$ para a matriz de custos.
+
+#### Integração com o Fluxo de Entregas
+
+1. Após **Otimizar Agenda**, a seção **Auditoria de Rota · Sequence Alignment** aparece abaixo da fila EDF;
+2. O entregador informa os IDs da sequência realizada, separados por vírgula (um ID repetido registra uma visita repetida);
+3. O frontend envia a fila planejada e a realizada para `POST /api/schedule/sequence-alignment`;
+4. A tela exibe a fidelidade, o custo mínimo, as contagens de puladas, extras e trocas, a lista de divergências e a tabela de custos;
+5. No mapa da cadeia de entregas, as paradas são destacadas pela legenda **Pulada**, **Troca** e **Extra**.
+
+#### Endpoint
+
+`POST /api/schedule/sequence-alignment` recebe `plannedOrderIds`, `actualOrderIds`, `gapCost` (padrão 1) e `swapCost` (padrão 1) e retorna a matriz de custos, o alinhamento, o custo de edição, o custo máximo, o score de fidelidade e as contagens por tipo. Custos menores que 1 são rejeitados com erro 422. O terminal do backend imprime as sequências, a matriz e o alinhamento (Figura 7).
 
 ---
 
@@ -250,6 +289,7 @@ _Seção em desenvolvimento._
 | Algoritmo | Paradigma | Complexidade de Tempo | Complexidade de Espaço | Aplicação no Stock.io |
 | :--- | :--- | :--- | :--- | :--- |
 | **Mochila 0/1 (Knapsack)** | **Programação Dinâmica** | **$O(n \cdot W)$ (pseudo-polinomial)** | **$O(n \cdot W)$** | **Escolhe os pedidos de maior valor que cabem na capacidade de carga do veículo** |
+| **Sequence Alignment** | **Programação Dinâmica** | **$O(m \cdot n)$** | **$O(m \cdot n)$** | **Audita a rota realizada frente à fila planejada, identificando trocas, paradas puladas e extras** |
 | **Bellman-Ford** | Programação Dinâmica / Grafos | $O(V \cdot E)$ | $O(V)$ | Menor caminho viário com suporte a custos diferenciados |
 | **Count Inversions** | Dividir e Conquistar | $O(n \log n)$ | $O(n)$ | Avalia desvio da fila manual frente à ordem EDF ideal e calcula risco de atraso |
 | **Closest Pair of Points** | Dividir e Conquistar | $O(n \log n)$ | $O(n)$ | Encontra par de entregas fisicamente mais próximas para despacho conjunto |
@@ -361,11 +401,20 @@ A aplicação estará disponível em [http://localhost:3000](http://localhost:30
 - Clique em **Usar Carga como Lote** e depois em **Otimizar Agenda** para ordenar a entrega dos pedidos carregados (Minimize Lateness) e traçar a rota no mapa.
 - No terminal do backend, acompanhe a tabela $OPT(i, w)$ e o traceback.
 
-#### _(Testando o algoritmo do Johnnatan)_
-- _Seção em desenvolvimento._
+#### Testando o Sequence Alignment (Auditoria de Rota)
+- Com a agenda otimizada, localize a seção **Auditoria de Rota · Sequence Alignment** abaixo da fila EDF.
+- Em **Sequência realizada**, informe os IDs na ordem em que as entregas foram feitas (ex.: `104, 101, 106`) e clique em **Auditar Sequência**.
+- O sistema envia as duas sequências para o endpoint `/api/schedule/sequence-alignment` e exibe:
+  - A fidelidade da rota e o custo mínimo de edição;
+  - As quantidades de paradas puladas, extras e trocadas, com a lista de divergências;
+  - A tabela de custos em **Exibir tabela de custos**.
+- No mapa, confira as paradas destacadas como **Pulada**, **Troca** ou **Extra**.
+- No terminal do backend, acompanhe a matriz de custos e o alinhamento.
 
 ---
 
 ## Vídeo de Apresentação
 
-_Em breve._
+[![Vídeo de apresentação](https://img.youtube.com/vi/cNTAB3Stow4/0.jpg)](https://youtu.be/cNTAB3Stow4)
+
+Link: [https://youtu.be/cNTAB3Stow4](https://youtu.be/cNTAB3Stow4)
